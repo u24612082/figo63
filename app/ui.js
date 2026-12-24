@@ -10,9 +10,10 @@ const now = () => performance.now() / 1000;
 
 // ---------------------------------------------------------------- saved state
 const DEFAULTS = { volume: 80, bass: 4, crackle: 60, delay: 180, gears: null, mount: null };
+// The first run picks up version 1's settings and calibration when it can see them.
 let saved = { ...DEFAULTS };
-try { saved = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('figo63') || '{}') }; } catch { /* defaults */ }
-const save = () => localStorage.setItem('figo63', JSON.stringify(saved));
+try { saved = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('figo63-2') || localStorage.getItem('figo63') || '{}') }; } catch { /* defaults */ }
+const save = () => localStorage.setItem('figo63-2', JSON.stringify(saved));
 
 let pack = null, ctx = null, audio = null, screen = 'home', session = null, wake = null;
 const train = new Drivetrain();
@@ -101,10 +102,10 @@ function frame() {
 
 /** Free revving, for the hold-to-rev button and the test controls. */
 class FreeRev {
-  constructor() { this.rpm = 850; this.throttle = 0; this.t = now(); }
+  constructor() { this.rpm = pack.idle; this.throttle = 0; this.t = now(); }
   step(pressed) {
     const t = now(), dt = Math.min(0.1, t - this.t); this.t = t;
-    const goal = pressed ? 6600 : 850;
+    const goal = pressed ? 6600 : pack.idle;
     this.rpm += (goal - this.rpm) * (1 - Math.exp(-dt / (pressed ? 0.45 : 0.6)));
     this.throttle += ((pressed ? 0.9 : 0) - this.throttle) * (1 - Math.exp(-dt / 0.05));
     return this;
@@ -142,10 +143,10 @@ class DriveSession {
     this.say(moving);
     const event = this.event; this.event = null;
     const free = this.free.step(this.revving);
-    if (!moving && (this.revving || free.rpm > 1000) && train.mode === 'idle') {
+    if (!moving && (this.revving || free.rpm > pack.idle * 1.15) && train.mode === 'idle') {
       return { rpm: free.rpm, throttle: free.throttle, gear: 'N', kmh, event: null };
     }
-    return { rpm: toC63(train.rpm, train.car), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh, event };
+    return { rpm: toC63(train.rpm, train.car, pack.idle), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh, event };
   }
   say(moving) {
     const p = this.problems;
@@ -187,9 +188,9 @@ class PlaySession {
     if (this.driver) {
       status(`Demo: guessing gear ${train.gear}, really in ${this.car.gear}`);
       if (this.car.t > DEMO_LEGS.reduce((a, l) => a + l[0], 0)) { this.driver = null; this.car = new SimCar(); status('Demo finished'); }
-      return { rpm: toC63(train.rpm, train.car), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh, event };
+      return { rpm: toC63(train.rpm, train.car, pack.idle), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh, event };
     }
-    return { rpm: toC63(clamp(this.car.rpm, 800, 6200)), throttle: this.car.clutch > 0 ? 0 : this.car.throttle, gear: this.car.gear, kmh, event };
+    return { rpm: toC63(clamp(this.car.rpm, 800, 6200), DEFAULT_CAR, pack.idle), throttle: this.car.clutch > 0 ? 0 : this.car.throttle, gear: this.car.gear, kmh, event };
   }
 }
 

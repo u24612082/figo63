@@ -3,10 +3,13 @@
 Plays the sound of a V8 through a small car's speakers and follows how you drive. No OBD
 reader: the phone's GPS and motion sensor work out speed, gear and throttle.
 
+This is version 2, with fuller, brighter stereo sound. Version 1 is the git tag `v1`. The two
+install as separate apps with separate sound packs, so you can keep both.
+
 ## Put it on an iPhone
 1. Open the app's web address in **Safari**. Tap Share, then **Add to Home Screen**.
-2. AirDrop `build/c63.pack` from the Mac to the iPhone and save it to Files.
-3. Open Figo63 **from the home screen** and tap **Load sound pack**. Do this in the
+2. AirDrop `build/c63-v2.pack` from the Mac to the iPhone and save it to Files.
+3. Open Figo63 II **from the home screen** and tap **Load sound pack**. Do this in the
    home-screen app, not in Safari: iOS stores their files separately.
 4. Tap **Start engine** and allow motion and location.
 
@@ -27,16 +30,25 @@ reader: the phone's GPS and motion sensor work out speed, gear and throttle.
 - Bluetooth lag is hidden by predicting ahead, not removed. An AUX cable is better.
 
 ## Build the sound pack
-Needs Python 3 and about 160 MB of downloads.
+Needs Python 3 and about 310 MB of downloads.
 
     python3 -m venv .venv && .venv/bin/pip install numpy scipy soundfile
     python3 tools/fetch_sources.py
-    .venv/bin/python tools/build_pack.py
-    .venv/bin/python tools/build_pack.py --check
+    .venv/bin/python tools/build_pack2.py
+    .venv/bin/python tools/build_pack2.py --check
 
-Throttle loops and the 3,000 to 4,400 rpm lift-off loops are cut straight from recordings.
-Other lift-off loops reuse real throttle audio with a measured tone change. The idle was
-recorded at 1,175 rpm and is pitched down to 850. Crackles are generated.
+The free C63 recordings were made on board and from the roadside. The roadside ones have
+almost nothing above 3 kHz, which is why version 1 sounds dull. Version 2 is a blend:
+
+- **Below 1 kHz:** the C63, except at 2,800, 3,300 and 3,800 rpm. There is too little clean
+  C63 audio there, so those loops are a Dodge Challenger V8 with every harmonic set to the
+  level measured on the C63.
+- **Above 1 kHz:** rasp from a microphone on that Challenger's exhaust, lined up with the
+  C63's pulses and set to the brightness of a related AMG V8.
+- **Idle and start-up:** all C63. The idle was recorded at 1,175 rpm and is pitched down to 900.
+- **Crackles:** recorded exhaust pops from the Challenger.
+
+`tools/build_pack.py` still builds the version 1 pack.
 
 ## Tests
     npm test

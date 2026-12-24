@@ -1,8 +1,9 @@
 # Credits
 
 ## Engine recordings
-"Mercedes AMG C63 2009" (W204, M156 6.2 V8) by Pole Position Production, from the free
-Sonniss GDC 2020 Game Audio Bundle, used under the
+"Mercedes AMG C63 2009" (W204, M156 6.2 V8) and, in version 2, "Dodge Challenger Shaker
+SRT-8 2015" (6.4 V8), both by Pole Position Production, from the free Sonniss GDC 2020 Game
+Audio Bundle, used under the
 [Sonniss GDC bundle licence](https://sonniss.com/gdc-bundle-license/).
 
 The licence does not allow the sounds to be published on their own, edited or not. The
@@ -36,4 +37,4 @@ recordings and the sound pack made from them are therefore not in this repositor
 > SOFTWARE.
 > 
 
-Not connected with or endorsed by Mercedes-Benz, AMG or Ford.
+Not connected with or endorsed by Mercedes-Benz, AMG, Dodge or Ford.

@@ -152,13 +152,16 @@ def build():
     start[:240] *= np.linspace(0, 1, 240)
     add("start", 0, start / np.abs(start).max() * .8)
 
-    head = json.dumps({"version": 1, "name": "Mercedes C63 AMG W204 (M156 6.2 V8)", "sampleRate": SR,
-                       "credit": "Pole Position Production, Sonniss GDC 2020 bundle",
-                       "entries": entries}).encode()
+    write_pack(OUT, {"version": 1, "name": "Mercedes C63 AMG W204 (M156 6.2 V8)", "sampleRate": SR,
+                     "credit": "Pole Position Production, Sonniss GDC 2020 bundle", "entries": entries}, blobs)
+
+
+def write_pack(path, head, blobs):
+    head = json.dumps(head).encode()
     head += b" " * (-(len(head) + 8) % 4)
-    with open(OUT, "wb") as f:
+    with open(path, "wb") as f:
         f.write(b"C63P" + struct.pack("<I", len(head)) + head + b"".join(blobs))
-    print(f"wrote {os.path.normpath(OUT)} ({os.path.getsize(OUT) / 1e6:.1f} MB)")
+    print(f"wrote {os.path.normpath(path)} ({os.path.getsize(path) / 1e6:.1f} MB)")
 
 
 # ---------------------------------------------------------------- checks
@@ -185,12 +188,12 @@ def comb_rpm(x, guess):
     return cand[int(np.argmax([score(r) for r in cand]))]
 
 
-def check():
-    head, items = read_pack()
+def check(path=OUT):
+    head, items = read_pack(path)
     bad = 0
     print(f"{'kind':6}{'label':>7}{'measured':>10}{'seam':>7}{'peak':>7}{'rms dB':>8}")
     for e, x in items:
-        if e["kind"] == "start":
+        if e["kind"] in ("start", "pop") or e["kind"].endswith(".side"):
             continue
         r = comb_rpm(x, e["rpm"])
         seam, peak = ek.seam_score(x), np.abs(x).max()

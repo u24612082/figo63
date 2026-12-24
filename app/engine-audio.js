@@ -17,6 +17,7 @@ export function loopGains(rpms, rpm) {
 export class EngineAudio {
   constructor(ctx, pack) {
     this.ctx = ctx;
+    this.hd = pack.version >= 2;
     this.settings = { volume: 0.8, bass: 4, crackle: 0.6 };
 
     this.out = ctx.createGain(); this.out.gain.value = 0;
@@ -26,12 +27,22 @@ export class EngineAudio {
     this.level = ctx.createGain(); this.level.gain.value = 0;
     this.bass = ctx.createBiquadFilter(); this.bass.type = 'lowshelf'; this.bass.frequency.value = 130;
     this.air = ctx.createBiquadFilter(); this.air.type = 'lowpass'; this.air.frequency.value = 6000; this.air.Q.value = 0.5;
-    this.level.connect(this.air).connect(this.bass).connect(this.limiter).connect(this.out).connect(ctx.destination);
+    // A little saturation adds warmth and keeps the engine present on small speakers.
+    this.warm = ctx.createWaveShaper();
+    if (this.hd) {
+      const drive = 1.6;
+      this.warm.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * drive) / drive);
+      this.warm.oversample = '2x';
+    }
+    this.level.connect(this.air).connect(this.warm).connect(this.bass).connect(this.limiter).connect(this.out).connect(ctx.destination);
     this.fx = ctx.createGain(); this.fx.connect(this.bass);
 
     const buffer = (s) => {
-      const b = ctx.createBuffer(1, s.data.length, pack.sampleRate);
-      b.copyToChannel(s.data, 0);
+      const b = ctx.createBuffer(s.side ? 2 : 1, s.data.length, pack.sampleRate);
+      if (s.side) {
+        b.copyToChannel(s.data.map((x, i) => x + 0.7 * s.side[i]), 0);
+        b.copyToChannel(s.data.map((x, i) => x - 0.7 * s.side[i]), 1);
+      } else b.copyToChannel(s.data, 0);
       return b;
     };
     const voice = (s) => {
@@ -48,6 +59,7 @@ export class EngineAudio {
     const start = pack.sounds.find((s) => s.kind === 'start');
     this.startBuffer = start && buffer(start);
     this.noise = this.makeNoise();
+    this.pops = pack.sounds.filter((s) => s.kind === 'pop').map(buffer);
     this.setSettings({});
     this.lastThrottle = 0; this.nextPop = 0; this.popsUntil = 0;
   }
@@ -89,7 +101,9 @@ export class EngineAudio {
     const db = -9 + 9 * x + 7 * throttle * (0.5 + 0.5 * x);
     const ready = t >= (this.readyAt ?? 0) ? 1 : 0;
     this.level.gain.setTargetAtTime(ready * 1.5 * 10 ** (db / 20), t, ready && t < this.readyAt + 1 ? 0.3 : 0.04);
-    this.air.frequency.setTargetAtTime(2200 + 5000 * throttle + 7000 * x, t, 0.05);
+    // Version 2 loops already have the right brightness, so barely filter them.
+    const open = this.hd ? 9000 + 9000 * Math.max(throttle, x) : 2200 + 5000 * throttle + 7000 * x;
+    this.air.frequency.setTargetAtTime(open, t, 0.05);
 
     // Crackle after lifting off at revs, and a bark on hard upshifts.
     const lifted = this.lastThrottle > 0.35 && throttle < this.lastThrottle - 0.02 && throttle < 0.3;
@@ -111,6 +125,14 @@ export class EngineAudio {
   pop(t, strength) {
     const a = this.settings.crackle * strength;
     if (a < 0.02) return;
+    if (this.pops.length) { // recorded pops
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      src.buffer = this.pops[Math.floor(Math.random() * this.pops.length)];
+      src.playbackRate.value = 0.8 + 0.3 * Math.random();
+      g.gain.value = a * 0.9;
+      src.connect(g).connect(this.fx); src.start(t);
+      return;
+    }
     const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     src.buffer = this.noise; src.playbackRate.value = 0.6 + 0.6 * Math.random();
     f.type = 'bandpass'; f.frequency.value = 220 + 500 * Math.random(); f.Q.value = 0.8;

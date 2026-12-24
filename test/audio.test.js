@@ -5,6 +5,7 @@ import { loopGains } from '../app/engine-audio.js';
 import { parsePack } from '../app/pack-store.js';
 
 const PACK = new URL('../build/c63.pack', import.meta.url);
+const PACK2 = new URL('../build/c63-v2.pack', import.meta.url);
 
 test('crossfade keeps constant power and never drops out', () => {
   const rpms = [1175, 1500, 2100, 3100, 6100];
@@ -26,4 +27,47 @@ test('real pack parses, and a truncated copy is refused', { skip: !existsSync(PA
   assert.equal(sounds.filter((s) => s.kind === 'off').length, 10);
   assert.ok(sounds.some((s) => s.kind === 'idle') && sounds.some((s) => s.kind === 'start'));
   assert.throws(() => parsePack(whole.slice(0, whole.byteLength - 1000)), /incomplete/);
+});
+
+/** Build a small pack in memory. */
+function makePack(head, sounds) {
+  let offset = 0;
+  const entries = sounds.map(([kind, rpm, data]) => { const e = { kind, rpm, offset, samples: data.length }; offset += data.length; return e; });
+  let json = JSON.stringify({ name: 't', sampleRate: 48000, ...head, entries });
+  json += ' '.repeat(json.length % 2);
+  const buf = new ArrayBuffer(8 + json.length + offset * 2), bytes = new Uint8Array(buf);
+  bytes.set(new TextEncoder().encode('C63P')); new DataView(buf).setUint32(4, json.length, true);
+  bytes.set(new TextEncoder().encode(json), 8);
+  new Int16Array(buf, 8 + json.length).set(sounds.flatMap((s) => s[2]));
+  return buf;
+}
+
+test('version 2 packs give each loop its own stereo side, and version 1 packs stay mono', () => {
+  const v2 = parsePack(makePack({ version: 2, idle: 900 }, [
+    ['on', 2000, [16384, 0]], ['on.side', 2000, [8192, 0]], ['on', 3000, [1, 2]], ['on.side', 3000, [3, 4]], ['pop', 0, [5]],
+  ]));
+  assert.equal(v2.idle, 900);
+  assert.deepEqual(v2.sounds.map((s) => s.kind), ['on', 'on', 'pop']);
+  assert.equal(v2.sounds[0].side[0], 0.25);
+  assert.equal(v2.sounds[1].side[1], 4 / 32768);
+  assert.equal(v2.sounds[2].side, null);
+  const v1 = parsePack(makePack({ version: 1 }, [['on', 2000, [1, 2]]]));
+  assert.equal(v1.idle, 850);
+  assert.equal(v1.sounds[0].side, null);
+});
+
+test('real version 2 pack: stereo loops, pops, no clipping, clean loop joins', { skip: !existsSync(PACK2) }, () => {
+  const b = readFileSync(PACK2), { version, idle, sounds } = parsePack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+  assert.equal(version, 2);
+  assert.equal(idle, 900);
+  assert.equal(sounds.filter((s) => s.kind === 'pop').length, 15);
+  const loops = sounds.filter((s) => ['on', 'off', 'idle'].includes(s.kind));
+  assert.ok(loops.filter((s) => s.kind === 'on').length >= 10 && loops.filter((s) => s.kind === 'off').length >= 10);
+  for (const s of loops) {
+    if (s.kind !== 'idle') assert.equal(s.side.length, s.data.length, `${s.kind} ${s.rpm} side`);
+    let step = 0, peak = 0;
+    for (let i = 1; i < s.data.length; i++) { step = Math.max(step, Math.abs(s.data[i] - s.data[i - 1])); peak = Math.max(peak, Math.abs(s.data[i])); }
+    assert.ok(peak < 0.999, `${s.kind} ${s.rpm} clips`);
+    assert.ok(Math.abs(s.data[0] - s.data.at(-1)) <= step, `${s.kind} ${s.rpm} clicks where it repeats`);
+  }
 });

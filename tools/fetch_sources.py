@@ -1,13 +1,17 @@
-"""Download the two C63 recordings into audio-src/ (gitignored), resuming if interrupted."""
+"""Download the C63 and Challenger recordings into audio-src/ (gitignored), resuming if interrupted."""
 import os
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = ("https://ftpmirror.your.org/pub/misc/sonniss2020/individual/"
-        "Pole%20Position%20-%20Mercedes%20AMG%20C63%202009/")
+        "Pole%20Position%20-%20")
+C63 = "Mercedes%20AMG%20C63%202009/"
+SRT8 = "Dodge%20Challenger%20Shaker%20SRT-8%202015/"
 FILES = {
-    "t3_ext.wav": ("Mercedes_C63_t3_Ext_Start_Fast_Away_Up_Reverse_Stop_Away_By_Up_Stop_Off_Wide_AB_MKH8060.wav", 74811178),
-    "t1_onboard.wav": ("Mercedes_C63_t1_Onbrd_Start_Slow_Drive_Stop_Reverse_Stop_Drive_Stop_Off_Engine_B.wav", 79345966),
+    "t3_ext.wav": (C63 + "Mercedes_C63_t3_Ext_Start_Fast_Away_Up_Reverse_Stop_Away_By_Up_Stop_Off_Wide_AB_MKH8060.wav", 74811178),
+    "t1_onboard.wav": (C63 + "Mercedes_C63_t1_Onbrd_Start_Slow_Drive_Stop_Reverse_Stop_Drive_Stop_Off_Engine_B.wav", 79345966),
+    # Version 2 only: rasp and exhaust pops.
+    "srt8_exhaust.wav": (SRT8 + "Dodge_Challenger_Shaker_SRT8_t5_Onbrd_Drive_Ramps_Stop_Off_Exhaust_Left_DPA4062.wav", 153246336),
 }
 DEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio-src")
 
