@@ -297,6 +297,11 @@ def build():
     s[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
     s[:240] *= np.linspace(0, 1, 240)
     add("start", 0, s / np.abs(s).max() * .8)
+    # Key off: the engine-bay take from the last moment of idle until it has stopped.
+    off = ek.highpass(ek.load(os.path.join(v1.SRC, T1), 259.0, 262.6, sr=SR, mono=False)[:, 0], 25)
+    off[:int(.05 * SR)] *= np.linspace(0, 1, int(.05 * SR))
+    off[-SR:] *= np.cos(np.linspace(0, np.pi / 2, SR)) ** 2
+    add("stop", 0, off / np.abs(off).max() * .7)
     for at_s in POPS:
         p = ek.highpass(ek.load(os.path.join(v1.SRC, T3), at_s - .06, at_s + .2, sr=SR, mono=False)[:, 0], 60)
         i = int(.02 * SR) + int(np.argmax(np.abs(p[int(.02 * SR):int(.1 * SR)])))
@@ -305,7 +310,7 @@ def build():
         p = p * np.sin(np.minimum(1, t / .015) * np.pi / 2) ** 2 * np.exp(-np.maximum(0, t - .045) / .03)
         p[-480:] *= np.linspace(1, 0, 480)
         add("burble", 0, p / np.abs(p).max() * .8)
-    v1.write_pack(OUT, {"version": 2, "name": "Mercedes C63 AMG W204 (M156 6.2 V8), version 2", "sampleRate": SR,
+    v1.write_pack(OUT, {"version": 2, "car": "c63", "name": "Mercedes C63 AMG W204 (M156 6.2 V8), version 2", "sampleRate": SR,
                         "idle": 900, "credit": "Pole Position Production, Sonniss GDC 2020 bundle",
                         "entries": entries}, blobs)
 

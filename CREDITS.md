@@ -40,3 +40,9 @@ recordings and the sound pack made from them are therefore not in this repositor
 The dash is an original drawing based on photos of the car. It uses no manufacturer artwork or logos.
 
 Not connected with or endorsed by Mercedes-Benz, AMG, Dodge or Ford.
+
+## Huracán and 488 packs
+
+Pole Position Production recordings from the free Sonniss GDC 2019 and 2020 bundles: Lamborghini
+Huracan 2014 (takes 10 and 12) and Ferrari 488 2016 (take 9). The same licence applies as for the
+C63: the audio stays on your own devices and is never published or committed.

@@ -58,6 +58,8 @@ export class EngineAudio {
     this.voices = [...new Set([...this.on, ...this.off])];
     const start = pack.sounds.find((s) => s.kind === 'start');
     this.startBuffer = start && buffer(start);
+    const off = pack.sounds.find((s) => s.kind === 'stop');
+    this.stopBuffer = off && buffer(off);
     this.pops = pack.sounds.filter((s) => s.kind === 'burble').map(buffer);
     this.setSettings({});
     this.lastThrottle = 0; this.nextPop = 0; this.restUntil = 0; this.popsLeft = 0;
@@ -72,6 +74,7 @@ export class EngineAudio {
   /** Fire up: real start-up recording, then fade into the idle loop. */
   start(t = this.ctx.currentTime) {
     this.running = true; this.readyAt = t;
+    this.fx.gain.cancelScheduledValues(t); this.fx.gain.setValueAtTime(1, t);
     this.out.gain.cancelScheduledValues(t);
     this.out.gain.setTargetAtTime(this.settings.volume, t, 0.02);
     if (!this.startBuffer) return;
@@ -79,6 +82,17 @@ export class EngineAudio {
     const g = this.ctx.createGain(); g.gain.value = 0.55;
     src.connect(g).connect(this.fx); src.start(t);
     this.readyAt = t + this.startBuffer.duration - 0.9;
+  }
+
+  /** Key off: the loops die away under the real shut-down recording, where the pack has one. */
+  shutOff(t = this.ctx.currentTime) {
+    this.running = false; this.popsLeft = 0;
+    this.level.gain.cancelScheduledValues(t);
+    this.level.gain.setTargetAtTime(0, t, 0.12);
+    if (!this.stopBuffer) { this.out.gain.setTargetAtTime(0, t, 0.3); return; }
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.stopBuffer; g.gain.value = 0.55;
+    src.connect(g).connect(this.fx); src.start(t);
   }
 
   stop(t = this.ctx.currentTime) { this.running = false; this.out.gain.setTargetAtTime(0, t, 0.15); }

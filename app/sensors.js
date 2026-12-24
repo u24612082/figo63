@@ -77,7 +77,7 @@ export class ForwardFinder {
 }
 
 export class PhoneSensors {
-  constructor({ onMotion, onGps, onProblem, memory }) { Object.assign(this, { onMotion, onGps, onProblem }); this.finder = new ForwardFinder(memory); }
+  constructor({ onMotion, onGps, onProblem, onShake, memory }) { Object.assign(this, { onMotion, onGps, onProblem, onShake }); this.finder = new ForwardFinder(memory); }
 
   /** Must be called directly from a tap: iOS only shows the motion prompt then. */
   async start() {
@@ -104,6 +104,7 @@ export class PhoneSensors {
     if (!a || a.x === null || !r || r.x === null) return;
     const t = performance.now() / 1000;
     const dt = Math.min(0.1, t - (this.lastMotion ?? t)); this.lastMotion = t;
+    this.onShake?.(dt, [a.x, a.y, a.z]);
     const out = this.finder.motion(t, dt, [a.x, a.y, a.z], [r.x, r.y, r.z]);
     this.onMotion(t, out.accel, out.grade);
   }

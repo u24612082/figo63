@@ -175,27 +175,30 @@ def read_pack(path=OUT):
     return head, [(e, pcm[e["offset"]:e["offset"] + e["samples"]]) for e in head["entries"]]
 
 
-def comb_rpm(x, guess):
-    """rpm from the spacing of half-order harmonics, near the label or at 1/2 or 2x."""
+def comb_rpm(x, guess, cycle=120):
+    """rpm from the spacing of the harmonics, near the label or at 1/2 or 2x.
+
+    cycle is 120 for half orders, or 60 for a flat-plane V8, which only has whole ones.
+    """
     y = np.tile(x, 3)
     s = np.log(np.abs(np.fft.rfft(y * np.hanning(len(y)))) + 1e-6)
     f = np.fft.rfftfreq(len(y), 1 / SR)
     cand = guess * np.concatenate([np.linspace(.92, 1.08, 321), np.linspace(.48, .52, 81), np.linspace(1.96, 2.04, 81)])
     k = np.arange(3, 25)
     def score(r):
-        on = np.interp(k * r / 120, f, s).mean()
-        return on - np.interp((k + .5) * r / 120, f, s).mean()
+        on = np.interp(k * r / cycle, f, s).mean()
+        return on - np.interp((k + .5) * r / cycle, f, s).mean()
     return cand[int(np.argmax([score(r) for r in cand]))]
 
 
-def check(path=OUT):
+def check(path=OUT, cycle=120):
     head, items = read_pack(path)
     bad = 0
     print(f"{'kind':6}{'label':>7}{'measured':>10}{'seam':>7}{'peak':>7}{'rms dB':>8}")
     for e, x in items:
-        if e["kind"] in ("start", "burble") or e["kind"].endswith(".side"):
+        if e["kind"] in ("start", "stop", "burble") or e["kind"].endswith(".side"):
             continue
-        r = comb_rpm(x, e["rpm"])
+        r = comb_rpm(x, e["rpm"], cycle)
         seam, peak = ek.seam_score(x), np.abs(x).max()
         ok = abs(r / e["rpm"] - 1) < .02 and seam < 1.8 and peak < .95
         bad += not ok

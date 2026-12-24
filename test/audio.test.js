@@ -60,6 +60,7 @@ test('real version 2 pack: stereo loops, pops, no clipping, clean loop joins', {
   const b = readFileSync(PACK2), { version, idle, sounds } = parsePack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
   assert.equal(version, 2);
   assert.equal(idle, 900);
+  assert.ok(sounds.find((s) => s.kind === 'stop').data.length > 48000);
   assert.equal(sounds.filter((s) => s.kind === 'burble').length, 8);
   const loops = sounds.filter((s) => ['on', 'off', 'idle'].includes(s.kind));
   assert.ok(loops.filter((s) => s.kind === 'on').length >= 10 && loops.filter((s) => s.kind === 'off').length >= 10);
@@ -91,3 +92,17 @@ test('burble is a few pops after a hard pull, and nothing when gentle or back on
   assert.equal(drive(2500, 0.8, coast), 0);
   assert.ok(drive(6000, 0.8, (t) => (t < 2.35 ? coast(t) : 0.8)) <= 1);
 });
+
+for (const [car, idle, hasStop] of [['huracan', 800, true], ['f488', 1000, false]]) {
+  const file = new URL(`../build/${car}.pack`, import.meta.url);
+  test(`${car} pack: names its car, has a start and clean loops`, { skip: !existsSync(file) }, () => {
+    const b = readFileSync(file), pack = parsePack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    assert.equal(pack.car, car);
+    assert.equal(pack.idle, idle);
+    assert.ok(pack.sounds.some((s) => s.kind === 'start'));
+    assert.equal(pack.sounds.some((s) => s.kind === 'stop'), hasStop);
+    for (const s of pack.sounds.filter((x) => ['on', 'off', 'idle'].includes(x.kind))) {
+      assert.ok(s.data.every((x) => Math.abs(x) < 0.999), `${s.kind} ${s.rpm} clips`);
+    }
+  });
+}
