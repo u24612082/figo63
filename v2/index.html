@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Figo63 II</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="V8 sound for a small Ford, driven by your phone's sensors.">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Figo63 II">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+<main>
+  <section class="dial" aria-label="Rev counter">
+    <svg id="dial" viewBox="-200 -200 400 400" role="img" aria-label="Revs"></svg>
+    <div class="readout">
+      <div id="gear" aria-label="Gear">N</div>
+      <div class="speed"><span id="speed">0</span> km/h</div>
+    </div>
+    <div class="load"><i id="load"></i></div>
+  </section>
+
+  <section class="panel">
+    <p id="status" role="status"></p>
+
+    <div class="view" data-view="home">
+      <h1>Figo<b>63</b> II</h1>
+      <div id="needPack">
+        <p>Load the engine sound once. AirDrop <b>c63-v2.pack</b> to this phone, save it to Files, then pick it here.</p>
+        <label class="btn main">Load sound pack<input id="packFile" type="file"></label>
+      </div>
+      <div id="havePack" hidden>
+        <button class="btn main" id="drive">Start engine</button>
+        <div class="row">
+          <button class="btn" id="calibrate">Calibrate</button>
+          <button class="btn" id="play">Try it here</button>
+          <button class="btn" id="openSettings">Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" data-view="drive">
+      <button class="btn rev" id="rev">Hold to rev</button>
+      <button class="btn stop" data-stop>Stop engine</button>
+    </div>
+
+    <div class="view" data-view="play">
+      <div class="row">
+        <button class="btn" id="demo">Demo drive</button>
+        <button class="btn" id="down" aria-label="Shift down">Shift down</button>
+        <button class="btn" id="up" aria-label="Shift up">Shift up</button>
+      </div>
+      <label class="slide">Throttle<input id="throttle" type="range" min="0" max="100" value="0"></label>
+      <label class="slide">Brake<input id="brake" type="range" min="0" max="100" value="0"></label>
+      <button class="btn stop" data-stop>Stop engine</button>
+    </div>
+
+    <div class="view" data-view="calibrate">
+      <h2 id="calTitle"></h2>
+      <p id="calText"></p>
+      <ol id="calGears"></ol>
+      <div class="row">
+        <button class="btn main" id="calGo">Start</button>
+        <button class="btn" id="calSkip" hidden>Skip gear</button>
+        <button class="btn" id="calDone">Back</button>
+      </div>
+    </div>
+
+    <div class="view" data-view="settings">
+      <label class="slide">Volume<input id="volume" type="range" min="10" max="100"><output></output></label>
+      <label class="slide">Bass<input id="bass" type="range" min="-6" max="12"><output></output></label>
+      <label class="slide">Crackle on lift-off<input id="crackle" type="range" min="0" max="100"><output></output></label>
+      <label class="slide">Bluetooth delay<input id="delay" type="range" min="0" max="400" step="10"><output></output></label>
+      <p class="hint">Raise the delay if the sound trails behind your foot. Use about 0 with an AUX cable.</p>
+      <div class="row">
+        <button class="btn" id="closeSettings">Done</button>
+        <label class="btn">Replace sound pack<input id="packFile2" type="file"></label>
+        <button class="btn" id="resetGears">Reset calibration</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="ui.js"></script>
+</body>
+</html>
