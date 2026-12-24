@@ -37,4 +37,6 @@ recordings and the sound pack made from them are therefore not in this repositor
 > SOFTWARE.
 > 
 
+The dash is an original drawing based on photos of the car. It uses no manufacturer artwork or logos.
+
 Not connected with or endorsed by Mercedes-Benz, AMG, Dodge or Ford.

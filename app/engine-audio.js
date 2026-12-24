@@ -18,7 +18,7 @@ export class EngineAudio {
   constructor(ctx, pack) {
     this.ctx = ctx;
     this.hd = pack.version >= 2;
-    this.settings = { volume: 0.8, bass: 4, crackle: 0.6 };
+    this.settings = { volume: 0.8, bass: 4, burble: 0.35 };
 
     this.out = ctx.createGain(); this.out.gain.value = 0;
     this.limiter = ctx.createDynamicsCompressor();
@@ -58,10 +58,9 @@ export class EngineAudio {
     this.voices = [...new Set([...this.on, ...this.off])];
     const start = pack.sounds.find((s) => s.kind === 'start');
     this.startBuffer = start && buffer(start);
-    this.noise = this.makeNoise();
-    this.pops = pack.sounds.filter((s) => s.kind === 'pop').map(buffer);
+    this.pops = pack.sounds.filter((s) => s.kind === 'burble').map(buffer);
     this.setSettings({});
-    this.lastThrottle = 0; this.nextPop = 0; this.popsUntil = 0;
+    this.lastThrottle = 0; this.nextPop = 0; this.restUntil = 0; this.popsLeft = 0;
   }
 
   setSettings(s) {
@@ -85,7 +84,7 @@ export class EngineAudio {
   stop(t = this.ctx.currentTime) { this.running = false; this.out.gain.setTargetAtTime(0, t, 0.15); }
 
   /** rpm is C63 rpm, throttle 0 to 1. Call often. */
-  update(rpm, throttle, event = null, t = this.ctx.currentTime) {
+  update(rpm, throttle, t = this.ctx.currentTime) {
     const load = clamp(throttle * 1.6, 0, 1);
     const onG = loopGains(this.on.map((v) => v.rpm), rpm);
     const offG = loopGains(this.off.map((v) => v.rpm), rpm);
@@ -105,38 +104,29 @@ export class EngineAudio {
     const open = this.hd ? 9000 + 9000 * Math.max(throttle, x) : 2200 + 5000 * throttle + 7000 * x;
     this.air.frequency.setTargetAtTime(open, t, 0.05);
 
-    // Crackle after lifting off at revs, and a bark on hard upshifts.
-    const lifted = this.lastThrottle > 0.35 && throttle < this.lastThrottle - 0.02 && throttle < 0.3;
-    if (lifted && rpm > 2800 && t > this.popsUntil) { this.popsUntil = t + 0.5 + 0.9 * x; this.nextPop = t + 0.06; }
-    if (event === 'up' && rpm > 3000) this.pop(t, 0.9);
-    if (t < this.popsUntil && t >= this.nextPop && throttle < 0.3) {
-      this.pop(t, 0.35 + 0.65 * Math.random());
-      this.nextPop = t + 0.04 + 0.16 * Math.random();
+    // Burble: a few quiet pops after lifting off a hard pull, and only while the throttle stays shut.
+    const lifted = this.lastThrottle > 0.45 && throttle < 0.25;
+    if (lifted && rpm > 3800 && t > this.restUntil) {
+      this.popsLeft = 1 + Math.floor(Math.random() * (1 + 2 * x));
+      this.nextPop = t + 0.1; this.strength = 0.6 + 0.4 * x; this.restUntil = t + 2.5;
     }
-    this.lastThrottle = Math.max(throttle, this.lastThrottle * 0.93);
+    if (throttle > 0.3) this.popsLeft = 0;
+    if (this.popsLeft > 0 && t >= this.nextPop) {
+      this.pop(t, this.strength); this.popsLeft--;
+      this.strength *= 0.7; this.nextPop = t + 0.18 + 0.35 * Math.random();
+    }
+    // The throttle is an estimate and takes a few tenths to fall, so remember the pull for a moment.
+    this.lastThrottle = Math.max(throttle, this.lastThrottle * 0.985);
   }
 
-  makeNoise() {
-    const sr = this.ctx.sampleRate, b = this.ctx.createBuffer(1, sr * 0.25, sr), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / sr / 0.022);
-    return b;
-  }
-
+  /** One recorded pop from the C63 itself. Packs without them stay silent here. */
   pop(t, strength) {
-    const a = this.settings.crackle * strength;
-    if (a < 0.02) return;
-    if (this.pops.length) { // recorded pops
-      const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
-      src.buffer = this.pops[Math.floor(Math.random() * this.pops.length)];
-      src.playbackRate.value = 0.8 + 0.3 * Math.random();
-      g.gain.value = a * 0.9;
-      src.connect(g).connect(this.fx); src.start(t);
-      return;
-    }
-    const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    src.buffer = this.noise; src.playbackRate.value = 0.6 + 0.6 * Math.random();
-    f.type = 'bandpass'; f.frequency.value = 220 + 500 * Math.random(); f.Q.value = 0.8;
-    g.gain.value = a * 1.6;
-    src.connect(f).connect(g).connect(this.fx); src.start(t);
+    const a = this.settings.burble * strength;
+    if (a < 0.02 || !this.pops.length) return;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.pops[Math.floor(Math.random() * this.pops.length)];
+    src.playbackRate.value = 0.94 + 0.12 * Math.random();
+    g.gain.value = a * 1.4;
+    src.connect(g).connect(this.fx); src.start(t);
   }
 }

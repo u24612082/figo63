@@ -1,4 +1,5 @@
 import { Drivetrain, SpeedFilter, DEFAULT_CAR, toC63, gearingFrom } from './drivetrain.js';
+import { Dash } from './dash.js';
 import { EngineAudio } from './engine-audio.js';
 import { PhoneSensors } from './sensors.js';
 import { SimCar, SimDriver, SimSensors, DEMO_LEGS } from './sim.js';
@@ -9,7 +10,8 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const now = () => performance.now() / 1000;
 
 // ---------------------------------------------------------------- saved state
-const DEFAULTS = { volume: 80, bass: 4, crackle: 60, delay: 180, gears: null, mount: null };
+// "burble" is a new setting: the old "crackle" value is not carried over.
+const DEFAULTS = { volume: 80, bass: 4, burble: 35, delay: 180, gears: null, mount: null };
 // The first run picks up version 1's settings and calibration when it can see them.
 let saved = { ...DEFAULTS };
 try { saved = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('figo63-2') || localStorage.getItem('figo63') || '{}') }; } catch { /* defaults */ }
@@ -31,36 +33,16 @@ function status(text = '', warn = false) {
   s.classList.toggle('warn', warn);
 }
 
-// ---------------------------------------------------------------- dial
-const MAX = 8000, SWEEP = 130;
-const angle = (rpm) => -SWEEP + clamp(rpm, 0, MAX) / MAX * 2 * SWEEP;
-(function drawDial() {
-  const at = (deg, r) => { const a = deg * Math.PI / 180; return [Math.sin(a) * r, -Math.cos(a) * r].map((n) => n.toFixed(2)); };
-  const arc = (a, b, r) => `M${at(a, r)}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${at(b, r)}`;
-  let h = '<circle r="196" fill="#14161a" stroke="#4a505a" stroke-width="3"/>';
-  h += `<path d="${arc(angle(7000), angle(MAX), 180)}" stroke="#ff3b28" stroke-width="10" fill="none"/>`;
-  for (let r = 0; r <= MAX; r += 250) {
-    const major = r % 1000 === 0, d = angle(r), red = r >= 7000;
-    h += `<path d="M${at(d, 186)}L${at(d, major ? 160 : r % 500 ? 176 : 169)}" stroke="${red ? '#ff3b28' : '#eef0f2'}" stroke-width="${major ? 4 : 1.6}"/>`;
-    if (major) { const [x, y] = at(d, 133); h += `<text x="${x}" y="${y}" class="${red ? 'red' : ''}">${r / 1000}</text>`; }
-  }
-  h += '<text class="unit" y="-62">1/min x 1000</text>';
-  h += '<g id="needle"><path d="M-5 22L-1.6 -172L1.6 -172L5 22Z" fill="#ff3b28"/><circle r="17" fill="#2a2e35" stroke="#4a505a" stroke-width="2"/></g>';
-  $('dial').innerHTML = h;
-})();
-const needle = document.getElementById('needle');
-let shown = 0;
+// ---------------------------------------------------------------- dash
+const dash = new Dash($('dash'));
+let painted = 0;
 function paint(rpm, gear, kmh, load) {
-  shown += (rpm - shown) * 0.45;
-  needle.setAttribute('transform', `rotate(${angle(shown).toFixed(2)})`);
-  $('gear').textContent = gear;
-  $('speed').textContent = Math.round(kmh);
-  $('load').style.transform = `scaleX(${clamp(load, 0, 1).toFixed(3)})`;
+  const t = now(); dash.paint({ rpm, gear, kmh, load, dt: Math.min(0.1, t - painted) }); painted = t;
 }
 
 // ---------------------------------------------------------------- sound
 function audioSettings() {
-  return { volume: (saved.volume / 100) ** 1.5, bass: saved.bass, crackle: saved.crackle / 100 };
+  return { volume: (saved.volume / 100) ** 1.5, bass: saved.bass, burble: saved.burble / 100 };
 }
 /** Call from a tap: iOS will not start sound otherwise. */
 function wakeAudio() {
@@ -87,14 +69,14 @@ function begin(s) { end(); session = s; train.reset(); requestAnimationFrame(fra
 function end() {
   session?.stop?.(); session = null;
   audio?.stop(); wake?.release?.(); wake = null;
-  status(); paint(0, 'N', 0, 0); shown = 0; needle.setAttribute('transform', `rotate(${angle(0)})`);
+  status(); dash.reset();
 }
 function frame() {
   if (!session) return;
   const s = session.tick();
   if (session.sound !== false) {
     if (ctx.state !== 'running' && !document.hidden) ctx.resume();
-    audio.update(s.rpm, s.throttle, s.event);
+    audio.update(s.rpm, s.throttle);
   }
   paint(session.sound === false ? 0 : s.rpm, s.gear, s.kmh, s.throttle);
   requestAnimationFrame(frame);
@@ -115,7 +97,6 @@ class FreeRev {
 class DriveSession {
   constructor() {
     this.filter = new SpeedFilter(); this.free = new FreeRev(); this.problems = new Set(); this.last = now(); this.lastMotion = -9;
-    this.event = null;
     this.sensors = new PhoneSensors({
       memory: saved.mount,
       onMotion: (t, a, grade) => { this.lastMotion = t; this.advance(t, a, grade); },
@@ -131,7 +112,6 @@ class DriveSession {
     if (dt <= 0) return;
     this.filter.motion(t, a);
     train.step(dt, this.filter.v, this.filter.a, grade, saved.delay / 1000);
-    if (train.event) this.event = train.event;
   }
   tick() {
     const t = now();
@@ -141,12 +121,11 @@ class DriveSession {
     $('rev').disabled = moving || this.filter.gpsAge > 5;
     if (moving) this.revving = false;
     this.say(moving);
-    const event = this.event; this.event = null;
     const free = this.free.step(this.revving);
     if (!moving && (this.revving || free.rpm > pack.idle * 1.15) && train.mode === 'idle') {
-      return { rpm: free.rpm, throttle: free.throttle, gear: 'N', kmh, event: null };
+      return { rpm: free.rpm, throttle: free.throttle, gear: 'N', kmh };
     }
-    return { rpm: toC63(train.rpm, train.car, pack.idle), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh, event };
+    return { rpm: toC63(train.rpm, train.car, pack.idle), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh };
   }
   say(moving) {
     const p = this.problems;
@@ -167,30 +146,26 @@ class PlaySession {
   stop() { applyGears(); }
   tick() {
     const t = now(); let left = Math.min(0.1, t - this.last); this.last = t;
-    let event = null;
     while (left > 0) {
       const dt = Math.min(1 / 60, left); left -= dt;
-      const gear = this.car.gear;
       if (this.driver) {
         this.driver.step(dt);
         const r = this.sensors.read(this.car);
         this.filter.motion(this.car.t, r.accel);
         if (r.gps !== null) this.filter.gps(this.car.t, r.gps);
         train.step(dt, this.filter.v, this.filter.a);
-        event = train.event || event;
       } else {
         this.car.throttle = $('throttle').value / 100; this.car.brake = $('brake').value / 100;
         this.car.step(dt);
-        if (this.car.gear > gear) event = 'up';
       }
     }
     const kmh = this.car.v * 3.6;
     if (this.driver) {
       status(`Demo: guessing gear ${train.gear}, really in ${this.car.gear}`);
       if (this.car.t > DEMO_LEGS.reduce((a, l) => a + l[0], 0)) { this.driver = null; this.car = new SimCar(); status('Demo finished'); }
-      return { rpm: toC63(train.rpm, train.car, pack.idle), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh, event };
+      return { rpm: toC63(train.rpm, train.car, pack.idle), throttle: train.throttle, gear: train.mode === 'idle' ? 'N' : train.gear, kmh };
     }
-    return { rpm: toC63(clamp(this.car.rpm, 800, 6200), DEFAULT_CAR, pack.idle), throttle: this.car.clutch > 0 ? 0 : this.car.throttle, gear: this.car.gear, kmh, event };
+    return { rpm: toC63(clamp(this.car.rpm, 800, 6200), DEFAULT_CAR, pack.idle), throttle: this.car.clutch > 0 ? 0 : this.car.throttle, gear: this.car.gear, kmh };
   }
 }
 
@@ -270,7 +245,10 @@ async function takePack(e) {
     ready(); show('home'); status('Sound pack loaded');
   } catch (err) { status(err.message || 'Could not read that file.', true); }
 }
-function ready() { $('needPack').hidden = !!pack; $('havePack').hidden = !pack; }
+// In Safari on the phone, offer the Home Screen first: the installed app keeps its own files.
+let inSafari = navigator.standalone === false && 'ontouchend' in document;
+function ready() { $('install').hidden = !inSafari; $('needPack').hidden = inSafari || !!pack; $('havePack').hidden = inSafari || !pack; }
+$('skipInstall').addEventListener('click', () => { inSafari = false; ready(); });
 
 $('packFile').addEventListener('change', takePack);
 $('packFile2').addEventListener('change', takePack);
@@ -291,7 +269,7 @@ $('calGo').addEventListener('click', () => { calButtons(true); begin(new Calibra
 $('calSkip').addEventListener('click', () => session?.next?.());
 $('calDone').addEventListener('click', () => { if (session) { end(); openCalibration(); } else show('home'); });
 
-const FORMAT = { volume: (v) => `${v}%`, bass: (v) => `${v > 0 ? '+' : ''}${v} dB`, crackle: (v) => `${v}%`, delay: (v) => `${v} ms` };
+const FORMAT = { volume: (v) => `${v}%`, bass: (v) => `${v > 0 ? '+' : ''}${v} dB`, burble: (v) => `${v}%`, delay: (v) => `${v} ms` };
 for (const key of Object.keys(FORMAT)) {
   const input = $(key), out = input.nextElementSibling;
   input.value = saved[key]; out.textContent = FORMAT[key](saved[key]);

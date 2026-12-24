@@ -34,9 +34,10 @@ PULL, LIFT = v1.PULL, v1.LIFT
 
 # Level of each band relative to everything below 1 kHz, in dB. Pulls sit a little
 # under the SLS clip (about -7, -11, -18), which was recorded right at the tailpipe.
-BRIGHT = {"on": (-8, -14, -23), "off": (-12, -20, -30)}
-# Exhaust pops just after full-throttle runs in the V8 take, in seconds.
-POPS = (13.10, 13.22, 13.35, 34.93, 35.21, 56.33, 56.45, 57.19, 72.58, 72.68, 108.05, 134.19, 134.37, 373.52, 441.14)
+BRIGHT = {"on": (-8, -14, -23), "off": (-14, -22, -32)}
+# The C63's own exhaust pops, in seconds into the exterior take, just after it lifts off. Each
+# stands 9 to 22 dB above the car's sound either side, mostly between 150 and 1,000 Hz.
+POPS = (22.833, 24.059, 24.703, 37.231, 37.709, 38.047, 86.291, 88.651)
 BODY = [(25, 60), (60, 150), (150, 400), (400, 1000)]
 HIGH = [(1000, 3000), (3000, 8000), (8000, 18000)]
 
@@ -137,15 +138,15 @@ def slow_level(x, seconds=.12):
     return np.sqrt(np.maximum(np.fft.irfft(F * np.exp(-.5 * (f * seconds * 2) ** 2), len(x)), 1e-20))
 
 
-def even_out(x):
+def even_out(x, seconds=.12, peak=4):
     """Hold the rasp's brightness steady so the loop does not throb, and soften stray pops."""
     f = np.fft.rfftfreq(len(x), 1 / SR)
     X, out = np.fft.rfft(x), np.zeros(len(x))
     for a, b in HIGH[:-1] + [(HIGH[-1][0], SR)]:
         y = np.fft.irfft(X * ((f >= (a if a > SPLIT else 0)) & (f < b)), len(x))
         for _ in range(2):
-            y = y / slow_level(y)
-            y = 4 * np.tanh(y / 4)
+            y = y / slow_level(y, seconds)
+            y = peak * np.tanh(y / peak)
         out += y * np.sqrt(np.mean(np.fft.irfft(X * ((f >= (a if a > SPLIT else 0)) & (f < b)), len(x)) ** 2))
     return out
 
@@ -247,7 +248,8 @@ def build():
         for s in (0, 1):
             g = got.get((rasp_name, r, s)) or got["rasp", r, s]
             h = align(crossover(fit_length(g[0], len(b)) if abs(len(g[0]) / len(b) - 1) < .02 else relength(g[0], r, len(b)), True), b, r)
-            h = even_out(h)
+            # Lift-off is held steadier, so the other V8 adds no burble of its own.
+            h = even_out(h, .05, 2.5) if kind == "off" else even_out(h)
             quiet = 4 * max(0, (2600 - r) / 1100)
             layers.append(set_bands(h, HIGH, total + np.array(BRIGHT[kind]) - quiet, 40))
         out[kind, r] = (b + (layers[0] + layers[1]) / np.sqrt(2), (layers[0] - layers[1]) / np.sqrt(2), rpm)
@@ -296,11 +298,13 @@ def build():
     s[:240] *= np.linspace(0, 1, 240)
     add("start", 0, s / np.abs(s).max() * .8)
     for at_s in POPS:
-        p = ek.highpass(ek.load(os.path.join(v1.SRC, V8), at_s - .1, at_s + .3, sr=SR, mono=False)[:, 0], 140)
-        i = int(.05 * SR) + int(np.argmax(np.abs(p[int(.05 * SR):int(.15 * SR)])))
-        p = p[i - int(.006 * SR):i + int(.11 * SR)]
+        p = ek.highpass(ek.load(os.path.join(v1.SRC, T3), at_s - .06, at_s + .2, sr=SR, mono=False)[:, 0], 60)
+        i = int(.02 * SR) + int(np.argmax(np.abs(p[int(.02 * SR):int(.1 * SR)])))
+        p = p[i - int(.018 * SR):i + int(.13 * SR)]
         t = np.arange(len(p)) / SR
-        add("pop", 0, p / np.abs(p).max() * .8 * np.minimum(1, t / .003) * np.exp(-np.maximum(0, t - .012) / .028))
+        p = p * np.sin(np.minimum(1, t / .015) * np.pi / 2) ** 2 * np.exp(-np.maximum(0, t - .045) / .03)
+        p[-480:] *= np.linspace(1, 0, 480)
+        add("burble", 0, p / np.abs(p).max() * .8)
     v1.write_pack(OUT, {"version": 2, "name": "Mercedes C63 AMG W204 (M156 6.2 V8), version 2", "sampleRate": SR,
                         "idle": 900, "credit": "Pole Position Production, Sonniss GDC 2020 bundle",
                         "entries": entries}, blobs)

@@ -13,6 +13,9 @@ install as separate apps with separate sound packs, so you can keep both.
    home-screen app, not in Safari: iOS stores their files separately.
 4. Tap **Start engine** and allow motion and location.
 
+The app turns with the phone. If it does not, switch off the iPhone's Portrait Orientation Lock
+in Control Centre.
+
 ## First drive
 1. **Parked:** connect the car's Bluetooth, tap Start engine, use Hold to rev, set the volume.
    Keep it low enough to hear sirens and hooters.
@@ -20,6 +23,11 @@ install as separate apps with separate sound packs, so you can keep both.
    app needs a pull-away or two to learn which way the phone faces, and remembers it.
 3. **Calibrate** with a passenger holding the phone. Until then the gearing is a guess.
 4. If the sound trails your foot, raise **Bluetooth delay** in Settings while parked.
+
+## The dash
+Drawn after the W204 C63's cluster. Speed, gear and revs are live; the rev counter shows the C63's
+revs, not the Ford's. The left needle shows throttle where the C63 shows fuel. The temperature
+needle is for show, so keep using the car's own gauges.
 
 ## Limits
 - The phone cannot feel the engine rev while parked. Hold to rev covers that.
@@ -46,7 +54,8 @@ almost nothing above 3 kHz, which is why version 1 sounds dull. Version 2 is a b
 - **Above 1 kHz:** rasp from a microphone on that Challenger's exhaust, lined up with the
   C63's pulses and set to the brightness of a related AMG V8.
 - **Idle and start-up:** all C63. The idle was recorded at 1,175 rpm and is pitched down to 900.
-- **Crackles:** recorded exhaust pops from the Challenger.
+- **Burble:** the C63's own exhaust pops, one to three after lifting off a hard pull. Turn it down
+  or off in Settings.
 
 `tools/build_pack.py` still builds the version 1 pack.
 

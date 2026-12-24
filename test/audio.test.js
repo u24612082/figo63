@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { loopGains } from '../app/engine-audio.js';
+import { EngineAudio, loopGains } from '../app/engine-audio.js';
 import { parsePack } from '../app/pack-store.js';
 
 const PACK = new URL('../build/c63.pack', import.meta.url);
@@ -44,10 +44,10 @@ function makePack(head, sounds) {
 
 test('version 2 packs give each loop its own stereo side, and version 1 packs stay mono', () => {
   const v2 = parsePack(makePack({ version: 2, idle: 900 }, [
-    ['on', 2000, [16384, 0]], ['on.side', 2000, [8192, 0]], ['on', 3000, [1, 2]], ['on.side', 3000, [3, 4]], ['pop', 0, [5]],
+    ['on', 2000, [16384, 0]], ['on.side', 2000, [8192, 0]], ['on', 3000, [1, 2]], ['on.side', 3000, [3, 4]], ['burble', 0, [5]],
   ]));
   assert.equal(v2.idle, 900);
-  assert.deepEqual(v2.sounds.map((s) => s.kind), ['on', 'on', 'pop']);
+  assert.deepEqual(v2.sounds.map((s) => s.kind), ['on', 'on', 'burble']);
   assert.equal(v2.sounds[0].side[0], 0.25);
   assert.equal(v2.sounds[1].side[1], 4 / 32768);
   assert.equal(v2.sounds[2].side, null);
@@ -60,7 +60,7 @@ test('real version 2 pack: stereo loops, pops, no clipping, clean loop joins', {
   const b = readFileSync(PACK2), { version, idle, sounds } = parsePack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
   assert.equal(version, 2);
   assert.equal(idle, 900);
-  assert.equal(sounds.filter((s) => s.kind === 'pop').length, 15);
+  assert.equal(sounds.filter((s) => s.kind === 'burble').length, 8);
   const loops = sounds.filter((s) => ['on', 'off', 'idle'].includes(s.kind));
   assert.ok(loops.filter((s) => s.kind === 'on').length >= 10 && loops.filter((s) => s.kind === 'off').length >= 10);
   for (const s of loops) {
@@ -70,4 +70,24 @@ test('real version 2 pack: stereo loops, pops, no clipping, clean loop joins', {
     assert.ok(peak < 0.999, `${s.kind} ${s.rpm} clips`);
     assert.ok(Math.abs(s.data[0] - s.data.at(-1)) <= step, `${s.kind} ${s.rpm} clicks where it repeats`);
   }
+});
+
+test('burble is a few pops after a hard pull, and nothing when gentle or back on the throttle', () => {
+  const make = () => Object.assign(Object.create(EngineAudio.prototype), {
+    hd: true, on: [], off: [], voices: [], lastThrottle: 0, nextPop: 0, restUntil: 0, popsLeft: 0, n: 0, pop() { this.n++; },
+    level: { gain: { setTargetAtTime() {} } }, air: { frequency: { setTargetAtTime() {} } },
+  });
+  const drive = (rpm, pull, after) => {
+    const a = make();
+    for (let t = 0; t < 6; t += 1 / 60) a.update(rpm, t < 2 ? pull : after(t), t);
+    return a.n;
+  };
+  const coast = (t) => Math.max(0, 0.8 - (t - 2) * 3); // the estimate takes a few tenths to fall
+  for (let i = 0; i < 50; i++) {
+    const n = drive(6000, 0.8, coast);
+    assert.ok(n >= 1 && n <= 3, `${n} pops`);
+  }
+  assert.equal(drive(6000, 0.3, () => 0), 0);
+  assert.equal(drive(2500, 0.8, coast), 0);
+  assert.ok(drive(6000, 0.8, (t) => (t < 2.35 ? coast(t) : 0.8)) <= 1);
 });

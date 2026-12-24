@@ -1,30 +1,48 @@
-"""Draw the home-screen icons: a red needle on a dark dial."""
+"""Draw the home-screen icon and the launch screens from SVG, using macOS's sips."""
+import math
 import os
 import subprocess
-
-import numpy as np
+import tempfile
 
 APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
+WHITE, RED = "#f2f4f5", "#e3261b"
 
 
-def draw(n):
-    s = 3 * n
-    y, x = (np.mgrid[0:s, 0:s] + .5) / s * 2 - 1
-    r, a = np.hypot(x, y), np.degrees(np.arctan2(x, -y))
-    img = np.empty((s, s, 3)); img[:] = (11, 12, 14)
-    img[r < .8] = (20, 22, 26)
-    img[(r > .72) & (r < .8) & (np.abs(a) < 130)] = (238, 240, 242)
-    img[(r > .72) & (r < .8) & (a > 85) & (a < 130)] = (255, 59, 40)
-    for t in np.arange(-130, 131, 32.5):
-        d = np.abs((a - t + 180) % 360 - 180)
-        img[(r > .56) & (r < .74) & (d * r < 1.6)] = (238, 240, 242)
-    t = np.radians(62)
-    along, across = x * np.sin(t) - y * np.cos(t), x * np.cos(t) + y * np.sin(t)
-    img[(along > -.14) & (along < .66) & (np.abs(across) < .055 - .04 * np.clip(along, 0, 1))] = (255, 59, 40)
-    img[r < .12] = (42, 46, 53)
-    return img.reshape(n, 3, n, 3, 3).mean(axis=(1, 3)).round().astype(np.uint8)
+def at(deg, r):
+    a = math.radians(deg)
+    return f"{math.sin(a) * r:.2f} {-math.cos(a) * r:.2f}"
+
+
+def rev(rpm):
+    return -138 + rpm / 8000 * 274
+
+
+def dial():
+    """A plain rev counter, 400 units wide and centred on 0, 0."""
+    s = ('<circle r="194" fill="#0c0d0f" stroke="#8d949b" stroke-width="6"/>'
+         f'<circle r="164" fill="none" stroke="{WHITE}" stroke-width="13"/>'
+         f'<path d="M{at(rev(7200), 143)}A143 143 0 0 1 {at(rev(8000), 143)}" fill="none" stroke="{RED}" stroke-width="30"/>'
+         f'<circle r="78" fill="none" stroke="{RED}" stroke-width="3"/>')
+    for r in range(0, 8001, 500):
+        big = r % 1000 == 0
+        s += f'<path d="M{at(rev(r), 160)}L{at(rev(r), 118 if big else 138)}" stroke="{WHITE}" stroke-width="{11 if big else 5}"/>'
+    s += f'<g transform="rotate({rev(6300):.1f})"><path d="M-8 34L-4 -148H4L8 34Z" fill="#ff3b28"/></g>'
+    return s + '<circle r="27" fill="#22262a" stroke="#4a5057" stroke-width="3"/>'
+
+
+def draw(name, w, h, size):
+    k = size / 400
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+           f'<rect width="{w}" height="{h}" fill="#08090a"/><g transform="translate({w / 2} {h / 2}) scale({k})">{dial()}</g></svg>')
+    with tempfile.TemporaryDirectory() as d:
+        src = os.path.join(d, "a.svg")
+        with open(src, "w") as f:
+            f.write(svg)
+        subprocess.run(["sips", "-s", "format", "png", src, "--out", os.path.join(APP, name)], check=True, capture_output=True)
 
 
 for n in (180, 512):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{n}x{n}",
-                    "-i", "-", "-frames:v", "1", os.path.join(APP, f"icon-{n}.png")], input=draw(n).tobytes(), check=True)
+    draw(f"icon-{n}.png", n, n, n * .94)
+# Launch screens for the iPhone 16 Pro, upright and sideways.
+draw("splash-1206x2622.png", 1206, 2622, 620)
+draw("splash-2622x1206.png", 2622, 1206, 620)

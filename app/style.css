@@ -1,6 +1,7 @@
 :root {
-  --bg: #0b0c0e; --face: #14161a; --line: #2a2e35; --text: #eef0f2; --dim: #9aa1ab;
+  --bg: #08090a; --face: #14161a; --line: #2a2e35; --text: #eef0f2; --dim: #9aa1ab;
   --needle: #ff3b28; --amber: #ffb02e;
+  --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px);
   --num: "Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif;
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -9,19 +10,15 @@ html, body { height: 100%; background: var(--bg); color: var(--text); overscroll
 body { font: 17px/1.45 -apple-system, "Helvetica Neue", sans-serif; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 main {
   min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 18px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 18px);
+  padding: calc(var(--t) + 8px) calc(var(--r) + 14px) calc(var(--b) + 12px) calc(var(--l) + 14px);
 }
-.dial { position: relative; width: min(100%, 52dvh, 460px); margin: 0 auto; flex: none; container-type: inline-size; }
-.dial svg { display: block; width: 100%; }
-.dial text { font-family: var(--num); font-weight: 600; font-style: italic; font-size: 34px; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
-.dial text.red { fill: var(--needle); }
-.dial text.unit { font-size: 13px; font-style: normal; font-weight: 500; fill: var(--dim); }
-.readout { position: absolute; inset: 62% 0 auto; text-align: center; font-family: var(--num); }
-#gear { font-size: 20cqw; font-weight: 700; font-style: italic; line-height: 1; }
-.speed { color: var(--dim); font-size: 5.6cqw; font-variant-numeric: tabular-nums; }
-.speed span { color: var(--text); font-weight: 600; }
-.load { position: absolute; left: 34%; right: 34%; bottom: 6%; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.load i { display: block; height: 100%; background: var(--amber); transform: scaleX(0); transform-origin: left; }
+/* The cluster. Wide: three tubes side by side, as in the car. Tall: speedo above the other two. */
+.dash { position: relative; flex: none; margin: 0 auto; width: 100%; max-width: 720px; aspect-ratio: 1000 / 440; }
+.dash svg { position: absolute; display: block; }
+#speedo { width: 44%; left: 28%; top: 0; z-index: 1; }
+#twin, #tach { width: 31.4%; bottom: 3%; }
+#twin { left: 0; } #tach { right: 0; }
+.dash .tiny { font: 600 14px -apple-system, "Helvetica Neue", sans-serif; fill: #b9bfc6; text-anchor: middle; }
 
 .panel { width: 100%; max-width: 460px; margin: 0 auto; min-height: 236px; }
 #status { min-height: 1.45em; text-align: center; color: var(--dim); font-size: 15px; margin-bottom: 8px; }
@@ -55,11 +52,45 @@ h2 { font-size: 22px; line-height: 1.25; margin-bottom: 6px; }
 #calGears li b { display: block; font-size: 24px; font-style: italic; color: var(--text); }
 #calGears li.now { border-color: var(--amber); }
 #calGears li.ok { border-color: #48b06a; color: #7fd79b; }
-body[data-screen="settings"] .dial, body[data-screen="calibrate"] .dial { width: min(60%, 30dvh); }
+#install ol { padding-left: 1.3em; margin: 0 0 14px; color: var(--dim); }
+#install li { margin-bottom: 6px; } #install b { color: var(--text); }
+
+@media (orientation: portrait) {
+  body[data-screen="home"] .dash, body[data-screen="drive"] .dash { width: min(100%, 60dvh, 520px); aspect-ratio: 1000 / 1370; }
+  body[data-screen="home"] .dash { width: min(100%, 44dvh, 520px); }
+  body[data-screen="home"]:has(#install:not([hidden])) .dash { width: min(66%, 28dvh); }
+  body:is([data-screen="home"], [data-screen="drive"]) #speedo { width: 92%; left: 4%; }
+  body:is([data-screen="home"], [data-screen="drive"]) :is(#twin, #tach) { width: 51%; bottom: 0; }
+}
 
 @media (orientation: landscape) and (max-height: 560px) {
-  main { flex-direction: row; align-items: center; gap: 24px; }
-  .dial, body[data-screen] .dial { width: min(48%, 88dvh); margin: 0; }
-  .panel { flex: 1; min-height: 0; max-width: none; }
-  .btn.stop, .btn.rev { min-height: 60px; }
+  main { gap: 8px; padding-top: calc(var(--t) + 6px); padding-bottom: calc(var(--b) + 2px); }
+  h1 { display: none !important; }
+  .panel { min-height: 0; max-width: 720px; }
+  #status { margin-bottom: 4px; font-size: 14px; }
+  .row { margin-top: 0; }
+  .btn, .btn.main { min-height: 50px; }
+
+  /* Home: the cluster with one row of buttons under it. */
+  body[data-screen="home"] .dash { width: min(100%, calc((100dvh - var(--t) - var(--b) - 104px) * 2.272)); }
+  #havePack:not([hidden]) { display: flex; gap: 10px; } #havePack .btn.main { flex: 1.1; } #havePack .row { flex: 2.4; }
+  #needPack:not([hidden]) { display: flex; gap: 16px; align-items: center; } #needPack p { margin: 0; flex: 1.6; font-size: 15px; } #needPack .btn { flex: 1; }
+  #install:not([hidden]) { font-size: 14px; } #install p, #install .btn { margin: 0; }
+  body[data-screen="home"]:has(#install:not([hidden])) .dash { display: none; }
+
+  /* Driving: the cluster fills the screen, buttons sit in the empty top corners. */
+  body[data-screen="drive"] main { gap: 0; }
+  body[data-screen="drive"] .dash { width: min(100%, calc((100dvh - var(--t) - var(--b) - 30px) * 2.272)); max-width: none; }
+  body[data-screen="drive"] .panel { max-width: none; }
+  body[data-screen="drive"] #status { margin: 0; line-height: 20px; min-height: 20px; }
+  body[data-screen="drive"] .view .btn { position: absolute; top: calc(var(--t) + 10px); width: 132px; min-height: 58px; margin: 0; font-size: 17px; }
+  body[data-screen="drive"] .btn.stop { left: calc(var(--l) + 10px); }
+  body[data-screen="drive"] .btn.rev { right: calc(var(--r) + 10px); }
+
+  /* Everything else: cluster on the left, controls on the right. */
+  body:is([data-screen="play"], [data-screen="settings"], [data-screen="calibrate"]) main { flex-direction: row; align-items: center; gap: 18px; }
+  body:is([data-screen="play"], [data-screen="settings"], [data-screen="calibrate"]) .dash { width: 50%; margin: 0; }
+  body:is([data-screen="play"], [data-screen="settings"], [data-screen="calibrate"]) .panel { flex: 1; }
+  [data-view="calibrate"] .row { margin-top: 12px; } [data-view="calibrate"] p { margin-bottom: 10px; font-size: 15px; line-height: 1.35; }
+  .btn.stop { min-height: 56px; } .slide { min-height: 42px; } .hint { font-size: 13px; line-height: 1.3; margin-bottom: 8px !important; }
 }

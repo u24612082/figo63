@@ -193,7 +193,7 @@ def check(path=OUT):
     bad = 0
     print(f"{'kind':6}{'label':>7}{'measured':>10}{'seam':>7}{'peak':>7}{'rms dB':>8}")
     for e, x in items:
-        if e["kind"] in ("start", "pop") or e["kind"].endswith(".side"):
+        if e["kind"] in ("start", "burble") or e["kind"].endswith(".side"):
             continue
         r = comb_rpm(x, e["rpm"])
         seam, peak = ek.seam_score(x), np.abs(x).max()
