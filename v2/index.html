@@ -11,24 +11,28 @@
 <meta name="apple-mobile-web-app-title" content="Figo63 II">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="splash-2622x1206.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-screen="home">
 <main>
-  <section class="dial" aria-label="Rev counter">
-    <svg id="dial" viewBox="-200 -200 400 400" role="img" aria-label="Revs"></svg>
-    <div class="readout">
-      <div id="gear" aria-label="Gear">N</div>
-      <div class="speed"><span id="speed">0</span> km/h</div>
-    </div>
-    <div class="load"><i id="load"></i></div>
-  </section>
+  <section class="dash" id="dash" aria-label="Instrument cluster"></section>
 
   <section class="panel">
     <p id="status" role="status"></p>
 
     <div class="view" data-view="home">
       <h1>Figo<b>63</b> II</h1>
+      <div id="install" hidden>
+        <p>Make it an app on your Home Screen:</p>
+        <ol>
+          <li>Tap <b>Share</b> in Safari (it may be under the <b>···</b> button).</li>
+          <li>Tap <b>Add to Home Screen</b>. If you see <b>Open as Web App</b>, leave it on.</li>
+          <li>Close Safari and open <b>Figo63 II</b> from its icon. Load the sound there.</li>
+        </ol>
+        <button class="btn" id="skipInstall">Use it in Safari instead</button>
+      </div>
       <div id="needPack">
         <p>Load the engine sound once. AirDrop <b>c63-v2.pack</b> to this phone, save it to Files, then pick it here.</p>
         <label class="btn main">Load sound pack<input id="packFile" type="file"></label>
@@ -73,7 +77,7 @@
     <div class="view" data-view="settings">
       <label class="slide">Volume<input id="volume" type="range" min="10" max="100"><output></output></label>
       <label class="slide">Bass<input id="bass" type="range" min="-6" max="12"><output></output></label>
-      <label class="slide">Crackle on lift-off<input id="crackle" type="range" min="0" max="100"><output></output></label>
+      <label class="slide">Burble on lift-off<input id="burble" type="range" min="0" max="100"><output></output></label>
       <label class="slide">Bluetooth delay<input id="delay" type="range" min="0" max="400" step="10"><output></output></label>
       <p class="hint">Raise the delay if the sound trails behind your foot. Use about 0 with an AUX cable.</p>
       <div class="row">

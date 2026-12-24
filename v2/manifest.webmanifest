@@ -1,5 +1,5 @@
 {
-  "name": "Figo63 II", "short_name": "Figo63 II", "start_url": "./", "scope": "./", "display": "standalone",
+  "name": "Figo63 II", "short_name": "Figo63 II", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
   "background_color": "#0b0c0e", "theme_color": "#0b0c0e",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
