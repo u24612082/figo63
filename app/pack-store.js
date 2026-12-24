@@ -1,0 +1,46 @@
+// Reads the sound pack and keeps it on the phone. The pack is never uploaded anywhere.
+
+export function parsePack(buffer) {
+  const view = new DataView(buffer);
+  const magic = String.fromCharCode(...new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength)));
+  if (magic !== 'C63P') throw new Error('That is not a Figo63 sound pack. Pick the file called c63.pack.');
+  const n = view.getUint32(4, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, n)));
+  const base = 8 + n;
+  const last = head.entries.reduce((m, e) => Math.max(m, e.offset + e.samples), 0);
+  if (base + last * 2 > buffer.byteLength) throw new Error('The sound pack is incomplete. AirDrop it again.');
+  const sounds = head.entries.map((e) => {
+    const pcm = new Int16Array(buffer, base + e.offset * 2, e.samples);
+    const data = new Float32Array(e.samples);
+    for (let i = 0; i < e.samples; i++) data[i] = pcm[i] / 32768;
+    return { kind: e.kind, rpm: e.rpm, data };
+  });
+  return { name: head.name, sampleRate: head.sampleRate, sounds };
+}
+
+function db() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('figo63', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('files');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+}
+
+async function run(mode, fn) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const tx = d.transaction('files', mode);
+    const req = fn(tx.objectStore('files'));
+    tx.oncomplete = () => { d.close(); resolve(req.result); };
+    tx.onerror = tx.onabort = () => { d.close(); reject(tx.error); };
+  });
+}
+
+export async function savePack(buffer) {
+  parsePack(buffer); // refuse a bad file before replacing a good one
+  await run('readwrite', (s) => s.put(buffer, 'c63.pack'));
+  try { await navigator.storage?.persist?.(); } catch { /* best effort */ }
+}
+
+export const loadPack = () => run('readonly', (s) => s.get('c63.pack'));

@@ -1,0 +1,10 @@
+audio-src/
+build/
+.venv/
+*.pack
+*.wav
+.DS_Store
+.claude/
+CLAUDE.md
+node_modules/
+__pycache__/
