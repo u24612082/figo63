@@ -65,17 +65,10 @@ almost nothing above 3 kHz, which is why version 1 sounds dull. Version 2 is a b
 To try it on a computer: `python3 -m http.server -d app 8763`, then open
 <http://localhost:8763>. Raise `VERSION` in `app/sw.js` whenever an app file changes.
 
-## Cars
+## Starting it
 
-| Pack | Car | What is real |
-|---|---|---|
-| `c63-v2.pack` | C63 (W204) | Start, shut-off, idle and pops; the upper rasp is blended (see Credits) |
-| `huracan.pack` | Huracán LP610-4 | Start, shut-off, idle; loops from 1,700 to 6,000 rpm, lift-off mostly derived from them |
-| `f488.pack` | 488 GTB (not Pista) | Loops from 1,300 to 3,750 rpm only; idle is low revs slowed; no starter or shut-off |
+**Start with the key** stays silent until the phone, in a fixed mount with the app open, feels the
+engine crank. If it misses or triggers by accident, change **Key sensitivity** in Settings or use
+**Start now**.
 
-Add each pack with **Add car**. **Start with the key** stays silent until the phone, in a fixed
-mount with the app open, feels the engine crank. If it misses or triggers by accident, change
-**Key sensitivity** in Settings or use **Start now**.
-
-Build the new packs with `python tools/build_pack3.py` (add `--check` to verify them).
-
+The app plays the C63 only. `tools/build_pack3.py` can still build Huracan and 488 packs for later.

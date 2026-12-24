@@ -296,7 +296,6 @@ $('skipInstall').addEventListener('click', () => { inSafari = false; ready(); })
 
 $('packFile').addEventListener('change', takePack);
 $('packFile2').addEventListener('change', takePack);
-$('packFile3').addEventListener('change', takePack);
 $('drive').addEventListener('click', () => { wakeAudio(); begin(new DriveSession()); audio.start(); $('fire').hidden = true; show('drive'); });
 $('arm').addEventListener('click', () => { wakeAudio(); begin(new DriveSession(true)); $('fire').hidden = false; show('drive'); });
 $('fire').addEventListener('click', () => session?.fire?.());
