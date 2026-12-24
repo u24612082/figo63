@@ -3,7 +3,7 @@
 export function parsePack(buffer) {
   const view = new DataView(buffer);
   const magic = String.fromCharCode(...new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength)));
-  if (magic !== 'C63P') throw new Error('That is not a Figo63 sound pack. Pick the file called c63-v2.pack.');
+  if (magic !== 'C63P') throw new Error('That is not a Figo63 sound pack. Pick a file ending in .pack.');
   const n = view.getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, n)));
   const base = 8 + n;
@@ -18,7 +18,7 @@ export function parsePack(buffer) {
   // Version 2 packs carry a "side" signal next to each loop, for stereo.
   const sounds = all.filter((s) => !s.kind.endsWith('.side'));
   for (const s of sounds) s.side = all.find((x) => x.kind === `${s.kind}.side` && x.rpm === s.rpm)?.data || null;
-  return { name: head.name, version: head.version, idle: head.idle || 850, sampleRate: head.sampleRate, sounds };
+  return { car: head.car || 'c63', name: head.name, version: head.version, idle: head.idle || 850, sampleRate: head.sampleRate, sounds };
 }
 
 function db() {
@@ -40,10 +40,14 @@ async function run(mode, fn) {
   });
 }
 
+/** One pack per car. The C63 keeps the key it has always had. */
 export async function savePack(buffer) {
-  parsePack(buffer); // refuse a bad file before replacing a good one
-  await run('readwrite', (s) => s.put(buffer, 'c63.pack'));
+  const { car } = parsePack(buffer); // refuse a bad file before replacing a good one
+  await run('readwrite', (s) => s.put(buffer, `${car}.pack`));
   try { await navigator.storage?.persist?.(); } catch { /* best effort */ }
 }
 
-export const loadPack = () => run('readonly', (s) => s.get('c63.pack'));
+export const loadPack = (car = 'c63') => run('readonly', (s) => s.get(`${car}.pack`));
+
+/** Ids of the cars whose packs are on this phone. */
+export const storedCars = async () => (await run('readonly', (s) => s.getAllKeys())).map((k) => String(k).replace('.pack', ''));

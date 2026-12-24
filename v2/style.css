@@ -42,6 +42,7 @@ h2 { font-size: 22px; line-height: 1.25; margin-bottom: 6px; }
 .btn.rev:disabled { visibility: hidden; }
 .btn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .row { display: flex; gap: 10px; margin-top: 12px; }
+#cars { margin: 0 0 10px; }
 .slide { display: grid; grid-template-columns: 9.5em 1fr 3.6em; align-items: center; gap: 10px; min-height: 46px; font-size: 16px; }
 .slide output { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .slide input { width: 100%; accent-color: var(--needle); height: 34px; }
@@ -73,7 +74,10 @@ h2 { font-size: 22px; line-height: 1.25; margin-bottom: 6px; }
 
   /* Home: the cluster with one row of buttons under it. */
   body[data-screen="home"] .dash { width: min(100%, calc((100dvh - var(--t) - var(--b) - 104px) * 2.272)); }
-  #havePack:not([hidden]) { display: flex; gap: 10px; } #havePack .btn.main { flex: 1.1; } #havePack .row { flex: 2.4; }
+  #havePack:not([hidden]) { display: flex; gap: 8px; } #havePack > .btn { flex: 1; } #havePack .row { flex: 3.2; gap: 8px; }
+  #havePack .btn { min-height: 50px; padding: 4px 6px; font-size: 14px; }
+  #cars { margin-bottom: 6px; } #cars .btn, #cars .btn.main { min-height: 38px; font-size: 15px; }
+  body[data-screen="home"]:has(#cars:not([hidden])) .dash { width: min(100%, calc((100dvh - var(--t) - var(--b) - 150px) * 2.272)); }
   #needPack:not([hidden]) { display: flex; gap: 16px; align-items: center; } #needPack p { margin: 0; flex: 1.6; font-size: 15px; } #needPack .btn { flex: 1; }
   #install:not([hidden]) { font-size: 14px; } #install p, #install .btn { margin: 0; }
   body[data-screen="home"]:has(#install:not([hidden])) .dash { display: none; }
@@ -85,7 +89,7 @@ h2 { font-size: 22px; line-height: 1.25; margin-bottom: 6px; }
   body[data-screen="drive"] #status { margin: 0; line-height: 20px; min-height: 20px; }
   body[data-screen="drive"] .view .btn { position: absolute; top: calc(var(--t) + 10px); width: 132px; min-height: 58px; margin: 0; font-size: 17px; }
   body[data-screen="drive"] .btn.stop { left: calc(var(--l) + 10px); }
-  body[data-screen="drive"] .btn.rev { right: calc(var(--r) + 10px); }
+  body[data-screen="drive"] .btn.rev, body[data-screen="drive"] #fire { right: calc(var(--r) + 10px); }
 
   /* Everything else: cluster on the left, controls on the right. */
   body:is([data-screen="play"], [data-screen="settings"], [data-screen="calibrate"]) main { flex-direction: row; align-items: center; gap: 18px; }

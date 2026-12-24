@@ -24,6 +24,7 @@
 
     <div class="view" data-view="home">
       <h1>Figo<b>63</b> II</h1>
+      <div class="row" id="cars" hidden></div>
       <div id="install" hidden>
         <p>Make it an app on your Home Screen:</p>
         <ol>
@@ -34,20 +35,23 @@
         <button class="btn" id="skipInstall">Use it in Safari instead</button>
       </div>
       <div id="needPack">
-        <p>Load the engine sound once. AirDrop <b>c63-v2.pack</b> to this phone, save it to Files, then pick it here.</p>
+        <p>Load the engine sound once. AirDrop a <b>.pack</b> file to this phone, save it to Files, then pick it here.</p>
         <label class="btn main">Load sound pack<input id="packFile" type="file"></label>
       </div>
       <div id="havePack" hidden>
-        <button class="btn main" id="drive">Start engine</button>
+        <button class="btn main" id="arm">Start with the key</button>
+        <button class="btn" id="drive">Start now</button>
         <div class="row">
           <button class="btn" id="calibrate">Calibrate</button>
           <button class="btn" id="play">Try it here</button>
           <button class="btn" id="openSettings">Settings</button>
+          <label class="btn">Add car<input id="packFile3" type="file"></label>
         </div>
       </div>
     </div>
 
     <div class="view" data-view="drive">
+      <button class="btn main" id="fire" hidden>Start now</button>
       <button class="btn rev" id="rev">Hold to rev</button>
       <button class="btn stop" data-stop>Stop engine</button>
     </div>
@@ -78,6 +82,7 @@
       <label class="slide">Volume<input id="volume" type="range" min="10" max="100"><output></output></label>
       <label class="slide">Bass<input id="bass" type="range" min="-6" max="12"><output></output></label>
       <label class="slide">Burble on lift-off<input id="burble" type="range" min="0" max="100"><output></output></label>
+      <label class="slide">Key sensitivity<input id="keyfeel" type="range" min="0" max="100"><output></output></label>
       <label class="slide">Bluetooth delay<input id="delay" type="range" min="0" max="400" step="10"><output></output></label>
       <p class="hint">Raise the delay if the sound trails behind your foot. Use about 0 with an AUX cable.</p>
       <div class="row">

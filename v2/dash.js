@@ -1,4 +1,6 @@
 // The instrument cluster, drawn after the W204 C63: twin gauge, speedo round a screen, rev counter.
+// Other cars keep the layout and change the rev scale and lettering.
+import { CARS } from './cars.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const f1 = (n) => n.toFixed(1);
@@ -45,16 +47,16 @@ const tick = (d, r0, r1, w, colour = '#f2f4f5') => `<path d="M${at(d, r0)}L${at(
 const svg = (id, label, body) => `<svg id="${id}" viewBox="-200 -200 400 400" role="img" aria-label="${label}">${body}</svg>`;
 
 // ---------------------------------------------------------------- rev counter
-const REV = (rpm) => -138 + clamp(rpm, 0, 8000) / 8000 * 274;
-function revs() {
+const REV = (rpm, max) => -138 + clamp(rpm, 0, max) / max * 274;
+function revs({ dialMax: max, redFrom, badge }) {
   let h = defs('r') + tube('r') + '<circle r="164" fill="url(#rf)"/><circle r="160" fill="none" stroke="url(#rb)" stroke-width="9"/>';
-  h += `<path d="${arc(REV(7200), REV(8000), 145)}" fill="none" stroke="${RED}" stroke-width="21"/><circle r="84" fill="none" stroke="${RED}" stroke-opacity=".75" stroke-width="1.6"/>`;
-  for (let r = 0; r <= 8000; r += 200) {
+  h += `<path d="${arc(REV(redFrom, max), REV(max, max), 145)}" fill="none" stroke="${RED}" stroke-width="21"/><circle r="84" fill="none" stroke="${RED}" stroke-opacity=".75" stroke-width="1.6"/>`;
+  for (let r = 0; r <= max; r += 200) {
     const major = r % 1000 === 0;
-    h += tick(REV(r), 156, major ? 130 : 143, major ? 5 : 2);
-    if (major) { const [x, y] = at(REV(r), 108).split(' ').map(Number); h += text(`${r / 1000}`, x, y, 19); }
+    h += tick(REV(r, max), 156, major ? 130 : 143, major ? 5 : 2);
+    if (major) { const [x, y] = at(REV(r, max), 108).split(' ').map(Number); h += text(`${r / 1000}`, x, y, 19); }
   }
-  h += text('6.3', 24, 50, 13, { skew: 14, weight: 2.4 }) + text('V8', 62, 50, 13, { skew: 14, weight: 2.4 });
+  h += text(badge[0], 24, 50, 13, { skew: 14, weight: 2.4 }) + text(badge[1], badge[1].length > 2 ? 68 : 62, 50, 13, { skew: 14, weight: 2.4 });
   h += '<text x="0" y="112" class="tiny">x1000 r/min</text>';
   h += '<g id="revNeedle"><path d="M-4.5 30L-2 -146H2L4.5 30Z" fill="url(#rn)"/></g><circle r="21" fill="#1b1e21" stroke="#3b4046" stroke-width="2"/>';
   return svg('tach', 'Revs', h);
@@ -62,7 +64,7 @@ function revs() {
 
 // ---------------------------------------------------------------- speedometer
 const KMH = (v) => -121 + clamp(v, 0, 320) / 320 * 242;
-function speedo() {
+function speedo({ mark }) {
   let h = defs('s') + tube('s') + '<circle r="172" fill="#060708"/><circle r="156" fill="none" stroke="url(#sb)" stroke-width="28"/>';
   for (let v = 0; v <= 320; v += 5) h += tick(KMH(v), 170, v % 20 ? (v % 10 ? 160 : 150) : 142, v % 20 ? 1.8 : 4, '#0a0b0c');
   for (let v = 0; v <= 320; v += 20) {
@@ -70,7 +72,7 @@ function speedo() {
     h += text(`${v}`, x, y, v < 100 ? 11.5 : v % 40 ? 8 : 10.5, { weight: 2 });
   }
   h += '<circle r="98" fill="url(#ss)" stroke="#23272c" stroke-width="1.5"/>';
-  h += text('AMG', 0, 113, 11, { skew: 14, weight: 2.6 }) + '<text x="0" y="134" class="tiny">km/h</text>';
+  h += text(mark, 0, 113, 11, { skew: 14, weight: 2.6 }) + '<text x="0" y="134" class="tiny">km/h</text>';
   // The screen: road speed, gear, shift prompt, gear row, clock.
   h += '<rect x="-40" y="-82" width="80" height="29" rx="5" fill="#ffffff" fill-opacity=".07" stroke="#8b96a5" stroke-opacity=".6"/><g id="digits"></g>';
   h += '<g id="bigGear"></g><g id="row"></g><g id="clock"></g>';
@@ -102,11 +104,15 @@ function twin() {
 }
 
 export class Dash {
-  constructor(box) {
-    box.innerHTML = twin() + speedo() + revs();
+  constructor(box) { this.box = box; this.heat = 40; this.setCar('c63'); }
+
+  setCar(id) {
+    const box = this.box;
+    this.car = CARS[id] || CARS.c63;
+    box.innerHTML = twin() + speedo(this.car) + revs(this.car);
     const $ = (id) => box.querySelector(`#${id}`);
     this.el = Object.fromEntries(['revNeedle', 'speedNeedle', 'loadNeedle', 'heatNeedle', 'digits', 'bigGear', 'row', 'clock', 'shiftUp'].map((id) => [id, $(id)]));
-    this.was = {}; this.heat = 40; this.reset();
+    this.was = {}; this.reset();
   }
 
   /** Redraw a part only when what it shows has changed. */
@@ -119,7 +125,7 @@ export class Dash {
     this.rpm += (rpm - this.rpm) * 0.45; this.kmh += (kmh - this.kmh) * 0.2; this.load += (clamp(load, 0, 1) - this.load) * 0.25;
     // Warms up like a real engine. For show: the phone cannot read the car's temperature.
     if (rpm > 0) this.heat += (90 - this.heat) * Math.min(1, dt / 150);
-    this.turn('revNeedle', REV(this.rpm)); this.turn('speedNeedle', KMH(this.kmh));
+    this.turn('revNeedle', REV(this.rpm, this.car.dialMax)); this.turn('speedNeedle', KMH(this.kmh));
     this.turn('loadNeedle', aim(LEFT(this.load), -PIVOT)); this.turn('heatNeedle', aim(RIGHT(this.heat), PIVOT));
     this.set('digits', `${Math.round(kmh)}`, (e, s) => { e.innerHTML = text(s, 0, -67.5, 15, { weight: 2 }); });
     this.set('bigGear', `${gear}`, (e, s) => { e.innerHTML = text(s, 0, -14, 48, { weight: 2 }); });
@@ -131,6 +137,6 @@ export class Dash {
     });
     const t = new Date();
     this.set('clock', `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`, (e, s) => { e.innerHTML = text(s, 0, 62, 11, { colour: '#dfe4ea', weight: 1.8 }); });
-    this.set('shiftUp', this.rpm > 6500 && gear !== 'N' && `${gear}` !== '5' ? 'visible' : 'hidden', (e, v) => e.setAttribute('visibility', v));
+    this.set('shiftUp', this.rpm > this.car.redline - 500 && gear !== 'N' && `${gear}` !== '5' ? 'visible' : 'hidden', (e, v) => e.setAttribute('visibility', v));
   }
 }

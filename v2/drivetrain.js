@@ -213,9 +213,9 @@ export class Drivetrain {
 }
 
 /** Stretch the Figo's rev range over the C63's. */
-export function toC63(rpm, car = DEFAULT_CAR, idle = 850, redline = 7000) {
+export function toC63(rpm, car = DEFAULT_CAR, idle = 850, redline = 7000, top = 7200) {
   const x = (rpm - car.idle) / (car.redline - car.idle);
-  return clamp(idle + x * (redline - idle), idle * 0.95, 7200);
+  return clamp(idle + x * (redline - idle), idle * 0.95, top);
 }
 
 /** Turns five "holding this rpm at this speed" readings into gearing. */
